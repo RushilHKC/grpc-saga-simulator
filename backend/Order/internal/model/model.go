@@ -11,8 +11,8 @@ type Order struct {
 }
 
 type OrderItems struct {
-	Id          int    `json:"id"`
 	OrderId     int    `json:"orderId"`
+	Id          int    `json:"id"`
 	ProductId   int    `json:"productId"`
 	ProductName string `json:"productName"`
 	Quantity    int    `json:"quantity"`
