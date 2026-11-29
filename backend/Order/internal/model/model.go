@@ -17,15 +17,15 @@ type OrderItems struct {
 	ProductName string `json:"productName"`
 	Quantity    int    `json:"quantity"`
 	UnitPrice   int    `json:"unitPrice"`
-	Currecy     string `json:"currency"`
+	Currency    string `json:"currency"`
 	TotalPrice  int    `json:"totalPrice"`
 }
 
 type StatusHistory struct {
-	Id        int    `json:"id"`
-	OrderId   int    `json:"orderId"`
-	OldStatus string `json:"oldStatus"`
-	NewStatus string `json:"newStatus"`
-	Reason    string `json:"reason"`
-	CreatedAt string `json:"createdAt"`
+	Id        int     `json:"id"`
+	OrderId   int     `json:"orderId"`
+	OldStatus *string `json:"oldStatus"`
+	NewStatus string  `json:"newStatus"`
+	Reason    string  `json:"reason"`
+	CreatedAt string  `json:"createdAt"`
 }

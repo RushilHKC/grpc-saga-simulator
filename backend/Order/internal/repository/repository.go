@@ -10,7 +10,7 @@ import (
 )
 
 type OrdersRepo interface {
-	CreateOrder(ctx context.Context, ord *model.Order, ord_items *model.OrderItems) error
+	CreateOrder(ctx context.Context, ord *model.Order, ord_items []model.OrderItems) error
 }
 
 var _ OrdersRepo = (*OrderRepository)(nil)
@@ -33,25 +33,27 @@ func (r *OrderRepository) CreateOrder(ctx context.Context, ord *model.Order, ord
 
 	defer tx.Rollback()
 
+	//Query to INSERT order in Order table
 	orderQuery := `
 	INSERT INTO order(
 	id,
 	userid,
 	status,
 	totalAmount,
-	currency,
+	currency
 	)
 	values($1,$2,$3,$4,$5)`
 
-	_, err = r.db.ExecContext(ctx, orderQuery, ord.Id, ord.UserId, ord.Status, ord.TotalAmount, ord.Currency)
+	_, err = tx.ExecContext(ctx, orderQuery, ord.Id, ord.UserId, ord.Status, ord.TotalAmount, ord.Currency)
 
 	if err != nil {
-		log.Println("Order Creation failed: ", err)
+		log.Printf("Error inserting order %v in DB: %v", ord.Id, err)
 		return err
 	}
 
+	//Query to insert order items
 	itemsQuery := `
-	INSERT INTO ORDER ITEMS(
+	INSERT INTO order_items(
 	ord_id,
 	id,
 	prod_id,
@@ -59,20 +61,48 @@ func (r *OrderRepository) CreateOrder(ctx context.Context, ord *model.Order, ord
 	quantity,
 	unitPrice,
 	currency,
-	total_price)`
+	total_price)
+	values($1,$2,$3,$4,$5,$6,$7,$8)`
 
+	//Use Prepare context for Executing same statment multiple times with different values
 	stmt, err := tx.PrepareContext(ctx, itemsQuery)
 
 	if err != nil {
 		fmt.Println("Error in preparing context for order Items", err)
+		return err
 	}
 	defer stmt.Close()
 
 	for _, item := range ord_items {
-		if _, err := stmt.ExecContext(ctx, ord.Id, item.Id, item.ProductId, item.ProductName, item.Quantity, item.UnitPrice, item.Currecy, item.TotalPrice); err != nil {
+		if _, err := stmt.ExecContext(ctx, ord.Id, item.Id, item.ProductId, item.ProductName, item.Quantity, item.UnitPrice, item.Currency, item.TotalPrice); err != nil {
 			fmt.Println("Error inserting order item in DB", err)
+			return err
 		}
 	}
 
+	//Update Status History table
+	reason := "NEW ORDER CREATED"
+	err = r.SetOrderStauts(ctx, tx, ord, "ORDER_CREATED", nil, reason)
+	if err != nil {
+		fmt.Println("Error setting order status in the history table: ", err)
+		return err
+	}
+
 	return tx.Commit()
+}
+
+func (r *OrderRepository) SetOrderStauts(ctx context.Context, tx *sql.Tx, ord *model.Order, newStatus string, oldStatus *string, reason string) error {
+	//Query for setting order status
+	query := `
+	INSERT INTO order_status_history(
+	order_id,
+	old_status,
+	new_status,
+	reason)
+	values($1,$2,$3,$4	)`
+
+	//single use query statement
+	_, err := tx.ExecContext(ctx, query, ord.Id, oldStatus, newStatus, reason)
+
+	return err
 }
