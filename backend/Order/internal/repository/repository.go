@@ -11,6 +11,8 @@ import (
 
 type OrdersRepo interface {
 	CreateOrder(ctx context.Context, ord *model.Order, ord_items []model.OrderItems) error
+	SetOrderStauts(ctx context.Context, tx *sql.Tx, ord *model.Order, newStatus string, oldStatus *string, reason string) error
+	fetchOrderStatus(ctx context.Context, ord_id int) error
 }
 
 var _ OrdersRepo = (*OrderRepository)(nil)
@@ -99,10 +101,29 @@ func (r *OrderRepository) SetOrderStauts(ctx context.Context, tx *sql.Tx, ord *m
 	old_status,
 	new_status,
 	reason)
-	values($1,$2,$3,$4	)`
+	values($1,$2,$3,$4)`
 
 	//single use query statement
 	_, err := tx.ExecContext(ctx, query, ord.Id, oldStatus, newStatus, reason)
 
 	return err
+}
+
+func (r *OrderRepository) fetchOrderStatus(ctx context.Context, ord_id int) error {
+	//query for fetching order status
+	query := `
+	SELECT new_status FROM order_status_history 
+	WHERE order_id=$1`
+
+	var status string
+
+	err := r.db.QueryRowContext(ctx, query, ord_id).Scan(status)
+
+	//Error handling
+	if err == sql.ErrNoRows {
+		fmt.Println("Order not present in DB for order :", ord_id)
+		return err
+	}
+
+	return nil
 }
